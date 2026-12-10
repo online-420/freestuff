@@ -65,6 +65,7 @@
   .hint { font-size: 12px; margin-top: 4px; min-height: 16px; color: var(--muted); }
   .hint.ok { color: var(--ok); } .hint.warn { color: var(--warn); }
   #reader { width: 100%; margin-bottom: 16px; border-radius: 6px; overflow: hidden; }
+  #okText { white-space: pre-line; word-break: normal; text-align: left; }
   .box.wide { max-width: 420px; }
   .box.wide p { margin-bottom: 12px; word-break: normal; }
 
@@ -74,7 +75,7 @@
 <body>
 <main>
   <h1>Input Freestuff 4.20</h1>
-  <p class="muted sub">Pencatatan freestuff 4.20</p>
+  <p class="muted sub">Catatan freestuff 4.20</p>
 
   <div id="err" role="alert"></div>
 
@@ -85,14 +86,14 @@
       <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN">
       <button type="button" class="primary" id="unlockBtn">Buka</button>
     </div>
-    <div class="status" id="status">Masukkan PIN untuk membuka form.</div>
   </fieldset>
+  <div class="status" id="status">Masukkan PIN untuk membuka form.</div>
 
   <fieldset class="plain" id="app" disabled>
     <fieldset class="card">
       <legend>Penerima</legend>
       <label for="nama">Nama</label>
-      <input id="nama" autocomplete="off" placeholder="Contoh: Mas Galang">
+      <input id="nama" autocomplete="off" placeholder="Contoh: Dede">
     </fieldset>
 
     <fieldset class="card">
@@ -309,7 +310,8 @@
     const btn = $('save'); btn.disabled = true; btn.textContent = 'Menyimpan…';
     try {
       const r = await api({ action: 'submit', pin: $('pin').value.trim(), nama, items });
-      openModal('Freestuff Berhasil Diinput', 'No. ' + r.no + ' · ' + items.length + ' barang');
+      const daftar = items.map(i => '* ' + i.barang + ' x ' + i.qty).join('\n');
+      openModal('Freestuff Berhasil Diinput', nama + '\n\n' + daftar);
     } catch (e) {
       showErr(e.message);
     } finally {
