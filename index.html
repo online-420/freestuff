@@ -44,6 +44,11 @@
   button:disabled { opacity: .6; cursor: wait; }
 
   .status { padding: 12px 14px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); margin-top: 12px; font-size: 13px; color: var(--muted); }
+  #pinBox { display: flex; gap: 8px; align-items: end; }
+  #pinBox > div { flex: 1; }
+  #pinBox label { margin: 0 0 4px; }
+  #pinStatus { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  #app:disabled { opacity: .45; }
   #err { margin: 0 0 16px; padding: 12px 14px; border-radius: 6px; background: var(--err-bg); color: var(--bad); display: none; }
 
   .item { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -80,20 +85,23 @@
   <div id="err" role="alert"></div>
 
   <fieldset class="card">
-    <legend>Akses</legend>
-    <label for="pin">PIN Akses</label>
-    <div class="row-inline">
-      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN">
+    <legend>Access PIN</legend>
+    <div id="pinBox">
+      <div>
+        <label for="pin">Masukkan PIN untuk membuka form</label>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+      </div>
       <button type="button" class="primary" id="unlockBtn">Buka</button>
+      <button type="button" id="lockBtn" style="display:none">Kunci</button>
     </div>
-    <div class="status" id="status">Masukkan PIN untuk membuka form.</div>
+    <p id="pinStatus">Form terkunci.</p>
   </fieldset>
 
   <fieldset class="plain" id="app" disabled>
     <fieldset class="card">
       <legend>Penerima</legend>
       <label for="nama">Nama</label>
-      <input id="nama" autocomplete="off" placeholder="Contoh: Mas Galang">
+      <input id="nama" autocomplete="off" placeholder="Contoh: Dede">
     </fieldset>
 
     <fieldset class="card">
@@ -177,8 +185,10 @@
       unlocked = true;
       try { sessionStorage.setItem('fs_pin', pin); } catch (e) {}
       $('app').disabled = false; $('save').disabled = false;
-      $('pin').disabled = true; btn.style.display = 'none';
-      $('status').textContent = 'Terbuka. ' + Object.keys(MASTER).length + ' SKU dimuat dari database.';
+      $('pinBox').querySelector('div').style.display = 'none';
+      btn.style.display = 'none';
+      $('lockBtn').style.display = '';
+      $('pinStatus').style.display = 'none';
       document.querySelectorAll('.item').forEach(lookup);
       $('nama').focus();
     } catch (e) {
@@ -189,6 +199,17 @@
     }
   }
   $('unlockBtn').onclick = unlock;
+  $('lockBtn').onclick = () => {
+    unlocked = false; MASTER = {};
+    try { sessionStorage.removeItem('fs_pin'); } catch (e) {}
+    $('app').disabled = true; $('save').disabled = true;
+    $('pinBox').querySelector('div').style.display = '';
+    $('unlockBtn').style.display = '';
+    $('lockBtn').style.display = 'none';
+    $('pin').value = '';
+    $('pinStatus').textContent = 'Form terkunci.';
+    $('pinStatus').style.display = '';
+  };
   $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
 
   // ---------- Nama: auto kapital tiap awal kata ----------
