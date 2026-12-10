@@ -43,6 +43,7 @@
   button.block { width: 100%; margin-top: 12px; }
   button:disabled { opacity: .6; cursor: wait; }
 
+  .status { padding: 12px 14px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); margin-top: 12px; font-size: 13px; color: var(--muted); }
   #err { margin: 0 0 16px; padding: 12px 14px; border-radius: 6px; background: var(--err-bg); color: var(--bad); display: none; }
 
   .item { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -74,7 +75,7 @@
 <body>
 <main>
   <h1>Input Freestuff 4.20</h1>
-  <p class="muted sub">Catatan freestuff 4.20</p>
+  <p class="muted sub">Catat barang freestuff ke Google Sheet</p>
 
   <div id="err" role="alert"></div>
 
@@ -85,14 +86,14 @@
       <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN">
       <button type="button" class="primary" id="unlockBtn">Buka</button>
     </div>
+    <div class="status" id="status">Masukkan PIN untuk membuka form.</div>
   </fieldset>
-  <div class="status" id="status">Masukkan PIN untuk membuka form.</div>
 
   <fieldset class="plain" id="app" disabled>
     <fieldset class="card">
       <legend>Penerima</legend>
       <label for="nama">Nama</label>
-      <input id="nama" autocomplete="off" placeholder="Contoh: Dede">
+      <input id="nama" autocomplete="off" placeholder="Contoh: Mas Galang">
     </fieldset>
 
     <fieldset class="card">
@@ -122,6 +123,13 @@
   <div class="box wide">
     <h2 id="scanTitle">Scan Barcode</h2>
     <p>Arahkan kamera ke barcode SKU.</p>
+    <div style="text-align:left;margin-bottom:12px">
+      <label for="camSelect" style="margin-top:0">Pilih Kamera</label>
+      <select id="camSelect" disabled>
+        <option value="">Otomatis (kamera belakang)</option>
+      </select>
+      <div class="hint" id="camInfo"></div>
+    </div>
     <div id="reader"></div>
     <button type="button" id="scanClose">Batal</button>
   </div>
@@ -129,7 +137,7 @@
 
 <script>
   // ====== ISI BARIS INI ======
-  const API_URL = 'https://script.google.com/macros/s/AKfycbwTGr1-YCEcDUTpe7Fijn5xuL09NbndCFIXSBtE4-gDLvvnNV7OY-2fw0oEzL38E7PAPA/exec'; // URL web app Apps Script (/exec)
+  const API_URL = ''; // URL web app Apps Script (/exec)
   // ===========================
 
   const $ = id => document.getElementById(id);
@@ -170,6 +178,7 @@
       try { sessionStorage.setItem('fs_pin', pin); } catch (e) {}
       $('app').disabled = false; $('save').disabled = false;
       $('pin').disabled = true; btn.style.display = 'none';
+      $('status').textContent = 'Terbuka. ' + Object.keys(MASTER).length + ' SKU dimuat dari database.';
       document.querySelectorAll('.item').forEach(lookup);
       $('nama').focus();
     } catch (e) {
@@ -255,36 +264,98 @@
   function resetItems() { $('items').innerHTML = ''; addItem(false); }
 
   // ---------- Scanner kamera ----------
-  function openScan(item) {
-    if (!window.Html5Qrcode) { showErr('Library scanner belum termuat. Cek koneksi internet.'); return; }
-    clearErr();
-    scanTarget = item;
-    $('scanModal').classList.add('open');
+  const scanCfg = { fps: 10, qrbox: { width: 260, height: 140 } };
+  const getSavedCam = () => { try { return localStorage.getItem('fs_camera') || ''; } catch (e) { return ''; } };
+  const setSavedCam = id => { try { if (id) localStorage.setItem('fs_camera', id); else localStorage.removeItem('fs_camera'); } catch (e) {} };
+
+  function onScanOk(text) {
+    const it = scanTarget;
+    if (!it) return;
+    scanTarget = null;
+    closeScan();
+    it.querySelector('.sku').value = text.trim();
+    lookup(it);
+    const q = it.querySelector(it.querySelector('.barang').value ? '.qty' : '.barang');
+    q.focus(); if (q.select) q.select();
+  }
+
+  async function stopCamera() {
+    const s = scanner; scanner = null;
+    if (!s) return;
+    try { await s.stop(); } catch (e) {}
+    try { s.clear(); } catch (e) {}
+  }
+
+  async function startWith(constraint) {
     const F = Html5QrcodeSupportedFormats;
     const s = new Html5Qrcode('reader', {
       formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.QR_CODE],
       useBarCodeDetectorIfSupported: true, verbose: false
     });
+    await s.start(constraint, scanCfg, onScanOk, () => {});
     scanner = s;
-    s.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 140 } },
-      text => {
-        const it = scanTarget;
-        closeScan();
-        if (!it) return;
-        it.querySelector('.sku').value = text.trim();
-        lookup(it);
-        const q = it.querySelector(it.querySelector('.barang').value ? '.qty' : '.barang');
-        q.focus(); if (q.select) q.select();
-      },
-      () => {}
-    ).catch(err => { closeScan(); showErr('Kamera tidak bisa dibuka: ' + (err && err.message ? err.message : err)); });
+  }
+
+  // Pakai kamera pilihan tersimpan; kalau tidak ada / gagal -> otomatis (belakang)
+  async function startCamera() {
+    await stopCamera();
+    const saved = getSavedCam();
+    try {
+      await startWith(saved ? { deviceId: { exact: saved } } : { facingMode: 'environment' });
+    } catch (e) {
+      if (!saved) throw e;
+      setSavedCam('');
+      await startWith({ facingMode: 'environment' });
+    }
+    if (!$('scanModal').classList.contains('open')) { await stopCamera(); return; }
+    await loadCams();
+  }
+
+  async function loadCams() {
+    const sel = $('camSelect');
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      sel.innerHTML = '<option value="">Otomatis (kamera belakang)</option>';
+      devs.forEach((d, i) => {
+        const o = document.createElement('option');
+        o.value = d.deviceId; o.textContent = d.label || ('Kamera ' + (i + 1));
+        sel.appendChild(o);
+      });
+      const saved = getSavedCam();
+      sel.value = saved;
+      if (sel.value !== saved) sel.value = '';
+      let aktif = '';
+      try {
+        const id = scanner.getRunningTrackSettings().deviceId;
+        const d = devs.find(x => x.deviceId === id);
+        if (d && d.label) aktif = 'Aktif: ' + d.label + '. ';
+      } catch (e) {}
+      $('camInfo').textContent = aktif + 'Pilihan disimpan di HP ini.';
+    } catch (e) {}
+    sel.disabled = false;
+  }
+
+  function openScan(item) {
+    if (!window.Html5Qrcode) { showErr('Library scanner belum termuat. Cek koneksi internet.'); return; }
+    clearErr();
+    scanTarget = item;
+    $('camSelect').disabled = true;
+    $('scanModal').classList.add('open');
+    startCamera().catch(err => { closeScan(); showErr('Kamera tidak bisa dibuka: ' + (err && err.message ? err.message : err)); });
   }
   function closeScan() {
     $('scanModal').classList.remove('open');
-    const s = scanner; scanner = null;
-    if (s) { s.stop().catch(() => {}).finally(() => { try { s.clear(); } catch (e) {} }); }
+    scanTarget = null;
+    stopCamera();
   }
   $('scanClose').onclick = closeScan;
+  $('camSelect').onchange = async () => {
+    const sel = $('camSelect');
+    setSavedCam(sel.value);   // '' = otomatis
+    sel.disabled = true;
+    try { await startCamera(); }
+    catch (err) { closeScan(); showErr('Kamera tidak bisa dibuka: ' + (err && err.message ? err.message : err)); }
+  };
 
   // ---------- Kirim ----------
   $('save').onclick = async () => {
