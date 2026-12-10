@@ -43,7 +43,6 @@
   button.block { width: 100%; margin-top: 12px; }
   button:disabled { opacity: .6; cursor: wait; }
 
-  .status { padding: 12px 14px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); margin-top: 12px; font-size: 13px; color: var(--muted); }
   #err { margin: 0 0 16px; padding: 12px 14px; border-radius: 6px; background: var(--err-bg); color: var(--bad); display: none; }
 
   .item { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -171,7 +170,6 @@
       try { sessionStorage.setItem('fs_pin', pin); } catch (e) {}
       $('app').disabled = false; $('save').disabled = false;
       $('pin').disabled = true; btn.style.display = 'none';
-      $('status').textContent = 'Terbuka. ' + Object.keys(MASTER).length + ' SKU dimuat dari database.';
       document.querySelectorAll('.item').forEach(lookup);
       $('nama').focus();
     } catch (e) {
