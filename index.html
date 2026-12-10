@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input Freestuff 4.20</title>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f5f2; --card: #ffffff; --ink: #1c2420; --muted: #66706a; --line: #d9ddd7;
+    --accent: #1f6f5b; --accent-ink: #ffffff; --ok: #1f6f5b; --bad: #b3412e; --warn: #b36b00;
+    --err-bg: #fbe9e5; --shade: rgba(0,0,0,.5);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151a17; --card: #1f2622; --ink: #e8ece8; --muted: #98a39c; --line: #35403a;
+      --accent: #4fb596; --accent-ink: #0f1a15; --ok: #4fb596; --bad: #e5806d; --warn: #e0a24a;
+      --err-bg: #3a2420; --shade: rgba(0,0,0,.7);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 110px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .sub { margin: 0 0 16px; }
+
+  fieldset.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 0 0 16px; min-width: 0; }
+  fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-weight: 600; padding: 0 6px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .full { grid-column: 1 / -1; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .grid label { margin: 0 0 4px; }
+  input, select { width: 100%; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row-inline { display: flex; gap: 8px; }
+
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 10px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.link { border: 0; background: none; color: var(--bad); padding: 4px 8px; }
+  button.block { width: 100%; margin-top: 12px; }
+  button:disabled { opacity: .6; cursor: wait; }
+
+  .status { padding: 12px 14px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); margin-top: 12px; font-size: 13px; color: var(--muted); }
+  #err { margin: 0 0 16px; padding: 12px 14px; border-radius: 6px; background: var(--err-bg); color: var(--bad); display: none; }
+
+  .item { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .item:last-child { border: 0; }
+
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px 16px; }
+  .bar-in { max-width: 720px; margin: 0 auto; display: flex; gap: 10px; justify-content: space-between; }
+  .bar .primary { flex: 1; }
+
+  .modal { position: fixed; inset: 0; background: var(--shade); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .modal.open { display: flex; }
+  .box { background: var(--card); border-radius: 10px; padding: 24px; width: 100%; max-width: 360px; text-align: center; }
+  .box h2 { margin: 0 0 8px; font-size: 18px; color: var(--ok); }
+  .box h2.warn { color: var(--warn); }
+  .box p { margin: 0 0 20px; color: var(--muted); word-break: break-all; }
+  .box button { width: 100%; }
+
+  /* tambahan kecil khusus app ini */
+  .hint { font-size: 12px; margin-top: 4px; min-height: 16px; color: var(--muted); }
+  .hint.ok { color: var(--ok); } .hint.warn { color: var(--warn); }
+  #reader { width: 100%; margin-bottom: 16px; border-radius: 6px; overflow: hidden; }
+  .box.wide { max-width: 420px; }
+  .box.wide p { margin-bottom: 12px; word-break: normal; }
+
+  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Input Freestuff 4.20</h1>
+  <p class="muted sub">Pencatatan freestuff 4.20</p>
+
+  <div id="err" role="alert"></div>
+
+  <fieldset class="card">
+    <legend>Akses</legend>
+    <label for="pin">PIN Akses</label>
+    <div class="row-inline">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN">
+      <button type="button" class="primary" id="unlockBtn">Buka</button>
+    </div>
+    <div class="status" id="status">Masukkan PIN untuk membuka form.</div>
+  </fieldset>
+
+  <fieldset class="plain" id="app" disabled>
+    <fieldset class="card">
+      <legend>Penerima</legend>
+      <label for="nama">Nama</label>
+      <input id="nama" autocomplete="off" placeholder="Contoh: Mas Galang">
+    </fieldset>
+
+    <fieldset class="card">
+      <legend>Barang</legend>
+      <div id="items"></div>
+      <button type="button" class="block" id="addBtn">+ Tambah Barang</button>
+    </fieldset>
+  </fieldset>
+</main>
+
+<div class="bar"><div class="bar-in">
+  <button type="button" id="reset">Kosongkan</button>
+  <button type="button" class="primary" id="save" disabled>Input Freestuff</button>
+</div></div>
+
+<!-- Popup sukses -->
+<div class="modal" id="okModal" role="dialog" aria-modal="true" aria-labelledby="okTitle">
+  <div class="box">
+    <h2 id="okTitle">Freestuff Berhasil Diinput</h2>
+    <p id="okText"></p>
+    <button type="button" class="primary" id="okBtn">OK</button>
+  </div>
+</div>
+
+<!-- Popup kamera scanner -->
+<div class="modal" id="scanModal" role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+  <div class="box wide">
+    <h2 id="scanTitle">Scan Barcode</h2>
+    <p>Arahkan kamera ke barcode SKU.</p>
+    <div id="reader"></div>
+    <button type="button" id="scanClose">Batal</button>
+  </div>
+</div>
+
+<script>
+  // ====== ISI BARIS INI ======
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwTGr1-YCEcDUTpe7Fijn5xuL09NbndCFIXSBtE4-gDLvvnNV7OY-2fw0oEzL38E7PAPA/exec'; // URL web app Apps Script (/exec)
+  // ===========================
+
+  const $ = id => document.getElementById(id);
+  let MASTER = {};
+  let unlocked = false;
+  let scanner = null, scanTarget = null;
+
+  function showErr(t) { const e = $('err'); e.textContent = t; e.style.display = 'block'; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function clearErr() { $('err').style.display = 'none'; }
+  function openModal(title, text, warn) {
+    $('okTitle').textContent = title; $('okTitle').classList.toggle('warn', !!warn);
+    $('okText').textContent = text || ''; $('okModal').classList.add('open'); $('okBtn').focus();
+  }
+  function closeModal() { $('okModal').classList.remove('open'); }
+
+  async function api(payload) {
+    if (!API_URL) throw new Error('API_URL belum diisi di index.html.');
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const r = await res.json();
+    if (!r.ok) throw new Error(r.error || 'Terjadi kesalahan.');
+    return r;
+  }
+
+  // ---------- PIN & load master SKU ----------
+  async function unlock() {
+    clearErr();
+    const pin = $('pin').value.trim();
+    if (!pin) { showErr('PIN wajib diisi.'); return; }
+    const btn = $('unlockBtn'); btn.disabled = true; btn.textContent = 'Memeriksa…';
+    try {
+      const r = await api({ action: 'master', pin });
+      MASTER = r.master || {};
+      unlocked = true;
+      try { sessionStorage.setItem('fs_pin', pin); } catch (e) {}
+      $('app').disabled = false; $('save').disabled = false;
+      $('pin').disabled = true; btn.style.display = 'none';
+      $('status').textContent = 'Terbuka. ' + Object.keys(MASTER).length + ' SKU dimuat dari database.';
+      document.querySelectorAll('.item').forEach(lookup);
+      $('nama').focus();
+    } catch (e) {
+      try { sessionStorage.removeItem('fs_pin'); } catch (x) {}
+      showErr(e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Buka';
+    }
+  }
+  $('unlockBtn').onclick = unlock;
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
+
+  // ---------- Nama: auto kapital tiap awal kata ----------
+  const capStart = s => s.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
+  const titleCase = s => capStart(s.toLowerCase());
+  $('nama').addEventListener('input', e => {
+    const el = e.target, pos = el.selectionStart;
+    el.value = capStart(el.value);
+    el.setSelectionRange(pos, pos);
+  });
+  $('nama').addEventListener('blur', e => { e.target.value = titleCase(e.target.value.replace(/\s+/g, ' ').trim()); });
+
+  // ---------- Baris barang ----------
+  function addItem(focus) {
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML =
+      '<div class="grid">' +
+        '<div class="full"><label>SKU (ketik / scan)</label>' +
+          '<div class="row-inline"><input class="sku" autocomplete="off" autocapitalize="characters" placeholder="Arahkan scanner ke barcode">' +
+          '<button type="button" class="cam">Kamera</button></div></div>' +
+        '<div class="full"><label>Barang</label>' +
+          '<input class="barang" autocomplete="off" placeholder="Otomatis dari SKU, atau isi manual">' +
+          '<div class="hint"></div></div>' +
+        '<div><label>Qty</label><input class="qty" type="number" min="1" value="1" inputmode="numeric"></div>' +
+        '<div style="align-self:end;text-align:right"><button type="button" class="link del">Hapus</button></div>' +
+      '</div>';
+    $('items').appendChild(d);
+    if (focus) d.querySelector('.sku').focus();
+  }
+
+  function lookup(item) {
+    const sku = item.querySelector('.sku').value.trim().toUpperCase();
+    const b = item.querySelector('.barang'), h = item.querySelector('.hint');
+    if (!sku) {
+      if (b.dataset.auto === '1') { b.value = ''; b.dataset.auto = '0'; }
+      h.textContent = ''; h.className = 'hint'; return;
+    }
+    if (MASTER[sku]) {
+      b.value = MASTER[sku]; b.dataset.auto = '1';
+      h.textContent = 'Ditemukan di database'; h.className = 'hint ok';
+    } else {
+      if (b.dataset.auto === '1') { b.value = ''; b.dataset.auto = '0'; }
+      h.textContent = unlocked ? 'SKU belum ada di database, isi nama barang manual' : '';
+      h.className = 'hint warn';
+    }
+  }
+
+  $('items').addEventListener('input', e => {
+    const item = e.target.closest('.item');
+    if (e.target.classList.contains('sku')) lookup(item);
+    if (e.target.classList.contains('barang')) e.target.dataset.auto = '0'; // diedit manual
+  });
+  // Scanner fisik mengetik SKU lalu Enter -> lanjut ke Qty
+  $('items').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const item = e.target.closest('.item');
+    if (e.target.classList.contains('sku')) {
+      lookup(item);
+      const target = item.querySelector(item.querySelector('.barang').value ? '.qty' : '.barang');
+      target.focus(); if (target.select) target.select();
+    }
+  });
+  $('items').addEventListener('click', e => {
+    const item = e.target.closest('.item');
+    if (e.target.classList.contains('del')) {
+      if ($('items').children.length > 1) item.remove(); else resetItems();
+    }
+    if (e.target.classList.contains('cam')) openScan(item);
+  });
+  $('addBtn').onclick = () => addItem(true);
+  function resetItems() { $('items').innerHTML = ''; addItem(false); }
+
+  // ---------- Scanner kamera ----------
+  function openScan(item) {
+    if (!window.Html5Qrcode) { showErr('Library scanner belum termuat. Cek koneksi internet.'); return; }
+    clearErr();
+    scanTarget = item;
+    $('scanModal').classList.add('open');
+    const F = Html5QrcodeSupportedFormats;
+    const s = new Html5Qrcode('reader', {
+      formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.QR_CODE],
+      useBarCodeDetectorIfSupported: true, verbose: false
+    });
+    scanner = s;
+    s.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 140 } },
+      text => {
+        const it = scanTarget;
+        closeScan();
+        if (!it) return;
+        it.querySelector('.sku').value = text.trim();
+        lookup(it);
+        const q = it.querySelector(it.querySelector('.barang').value ? '.qty' : '.barang');
+        q.focus(); if (q.select) q.select();
+      },
+      () => {}
+    ).catch(err => { closeScan(); showErr('Kamera tidak bisa dibuka: ' + (err && err.message ? err.message : err)); });
+  }
+  function closeScan() {
+    $('scanModal').classList.remove('open');
+    const s = scanner; scanner = null;
+    if (s) { s.stop().catch(() => {}).finally(() => { try { s.clear(); } catch (e) {} }); }
+  }
+  $('scanClose').onclick = closeScan;
+
+  // ---------- Kirim ----------
+  $('save').onclick = async () => {
+    clearErr();
+    const nama = titleCase($('nama').value.replace(/\s+/g, ' ').trim());
+    $('nama').value = nama;
+    if (!nama) { showErr('Nama wajib diisi.'); $('nama').focus(); return; }
+
+    const items = [];
+    for (const it of document.querySelectorAll('.item')) {
+      const sku = it.querySelector('.sku').value.trim().toUpperCase();
+      const barang = it.querySelector('.barang').value.trim();
+      const qty = Number(it.querySelector('.qty').value);
+      if (!sku && !barang) continue; // baris kosong diabaikan
+      if (!barang) { showErr('Nama barang kosong untuk SKU ' + sku + '. Isi manual.'); it.querySelector('.barang').focus(); return; }
+      if (!(qty > 0)) { showErr('Qty harus lebih dari 0.'); it.querySelector('.qty').focus(); return; }
+      items.push({ sku, barang, qty });
+    }
+    if (!items.length) { showErr('Tambahkan minimal 1 barang.'); return; }
+
+    const btn = $('save'); btn.disabled = true; btn.textContent = 'Menyimpan…';
+    try {
+      const r = await api({ action: 'submit', pin: $('pin').value.trim(), nama, items });
+      openModal('Freestuff Berhasil Diinput', 'No. ' + r.no + ' · ' + items.length + ' barang');
+    } catch (e) {
+      showErr(e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Input Freestuff';
+    }
+  };
+
+  // OK -> tutup popup, kosongkan form, balik ke form
+  function resetForm() {
+    $('nama').value = ''; clearErr(); resetItems();
+    if (unlocked) $('nama').focus();
+  }
+  $('okBtn').onclick = () => { closeModal(); resetForm(); };
+  $('reset').onclick = resetForm;
+
+  // ---------- Init ----------
+  resetItems();
+  try {
+    const saved = sessionStorage.getItem('fs_pin');
+    if (saved) { $('pin').value = saved; unlock(); }
+  } catch (e) {}
+</script>
+</body>
+</html>
